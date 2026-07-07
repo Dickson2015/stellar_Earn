@@ -1,49 +1,11 @@
 /**
- * Standalone script to generate the OpenAPI spec JSON file.
- * Used by CI to produce a spec artifact for breaking-change diffing.
- *
- * Usage: ts-node scripts/generate-openapi.ts [output-path]
- * Default output: openapi.json (repo root of BackEnd)
- */
-import { NestFactory } from '@nestjs/core';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { writeFileSync } from 'fs';
-import { resolve } from 'path';
-
-// Minimal env defaults so the app can bootstrap without a full .env
-process.env.NODE_ENV = process.env.NODE_ENV ?? 'production';
-process.env.JWT_SECRET =
-  process.env.JWT_SECRET ?? 'ci-placeholder-secret-32-chars-ok';
-process.env.JWT_REFRESH_SECRET =
-  process.env.JWT_REFRESH_SECRET ?? 'ci-placeholder-refresh-secret-ok';
-process.env.JWT_ACCESS_TOKEN_EXPIRATION =
-  process.env.JWT_ACCESS_TOKEN_EXPIRATION ?? '15m';
-process.env.JWT_REFRESH_TOKEN_EXPIRATION =
-  process.env.JWT_REFRESH_TOKEN_EXPIRATION ?? '7d';
-process.env.DATABASE_URL =
-  process.env.DATABASE_URL ?? 'postgres://ci:ci@localhost:5432/ci';
-process.env.REDIS_URL = process.env.REDIS_URL ?? 'redis://localhost:6379';
-process.env.STELLAR_NETWORK = process.env.STELLAR_NETWORK ?? 'testnet';
-
-async function generate() {
-  // Lazy import so env defaults are set first
-  const { AppModule } = await import('../src/app.module');
-
-  const app = await NestFactory.create(AppModule, { logger: false });
-  app.setGlobalPrefix('api');
-
-  const builder = new DocumentBuilder()
-    .setTitle('StellarEarn API')
-    .setDescription('Quest-based earning platform on Stellar blockchain')
-    .setVersion('1.0')
-    .addServer('/api/v1', 'API v1')
-    .addServer('/api/v2', 'API v2')
  * generate-openapi.ts
  *
  * Headless NestJS bootstrap that produces the OpenAPI JSON specification
  * without starting an HTTP server or connecting to external services.
  *
  * Usage:
+ *   ts-node scripts/generate-openapi.ts [output-path]
  *   ts-node scripts/generate-openapi.ts [--output <path>]
  *
  * Environment:
@@ -113,16 +75,40 @@ process.env.OPENAPI_GENERATION = 'true';
 process.env.SKIP_DATABASE_CONNECTION = 'true';
 
 // ---------------------------------------------------------------------------
+// Resolve output path from CLI args or environment
+// Priority:
+//   1. --output <path>  flag
+//   2. First positional argument (for backward-compat with openapi-breaking-change.yml)
+//   3. OPENAPI_OUTPUT_PATH env var
+//   4. Default: dist/openapi/openapi.json
+// ---------------------------------------------------------------------------
+function resolveOutputPath(): string {
+  const args = process.argv.slice(2);
+
+  // Check for --output flag
+  const outputFlagIndex = args.indexOf('--output');
+  if (outputFlagIndex !== -1 && args[outputFlagIndex + 1]) {
+    return path.resolve(args[outputFlagIndex + 1]);
+  }
+
+  // Check for positional argument (must not start with --)
+  const positional = args.find((a) => !a.startsWith('--'));
+  if (positional) {
+    return path.resolve(positional);
+  }
+
+  // Fall back to env var or default
+  return (
+    process.env['OPENAPI_OUTPUT_PATH'] ??
+    path.resolve(__dirname, '..', 'dist', 'openapi', 'openapi.json')
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Dynamic import of NestJS + Swagger after env stubs are applied
 // ---------------------------------------------------------------------------
 async function main(): Promise<void> {
-  // Parse --output CLI flag
-  const outputFlagIndex = process.argv.indexOf('--output');
-  const outputPath =
-    outputFlagIndex !== -1 && process.argv[outputFlagIndex + 1]
-      ? process.argv[outputFlagIndex + 1]
-      : process.env['OPENAPI_OUTPUT_PATH'] ??
-        path.resolve(__dirname, '..', 'dist', 'openapi', 'openapi.json');
+  const outputPath = resolveOutputPath();
 
   console.log(`[openapi-gen] Generating OpenAPI spec → ${outputPath}`);
 
@@ -152,17 +138,6 @@ async function main(): Promise<void> {
     deepScanRoutes: true,
   });
 
-  const outputPath = resolve(
-    process.argv[2] ?? `${__dirname}/../openapi.json`,
-  );
-  writeFileSync(outputPath, JSON.stringify(document, null, 2));
-  console.log(`OpenAPI spec written to ${outputPath}`);
-
-  await app.close();
-}
-
-generate().catch((err) => {
-  console.error('Failed to generate OpenAPI spec:', err);
   // Validate the generated document has the expected structure
   if (!document.openapi) {
     throw new Error('[openapi-gen] Generated document is missing "openapi" field');
@@ -173,14 +148,14 @@ generate().catch((err) => {
   if (!document.paths || Object.keys(document.paths).length === 0) {
     console.warn(
       '[openapi-gen] WARNING: Generated document contains no paths. ' +
-      'This may indicate that no controllers were discovered.',
+        'This may indicate that no controllers were discovered.',
     );
   }
 
   const pathCount = Object.keys(document.paths ?? {}).length;
   console.log(
     `[openapi-gen] Spec generated successfully – ` +
-    `openapi: ${document.openapi}, paths: ${pathCount}`,
+      `openapi: ${document.openapi}, paths: ${pathCount}`,
   );
 
   // Ensure output directory exists
