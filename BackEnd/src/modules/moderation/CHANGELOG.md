@@ -7,4 +7,7 @@ and this module adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- Applied Prettier formatting to source files (line-length and import style only; no logic changes).
+
+### Changed
 - `ExternalModerationApiService` now uses `PooledHttpClientService` (keep-alive connection pool, 8 s `medium` timeout budget) instead of a raw `axios` call. `HttpClientModule` added to `ModerationModule` imports.
