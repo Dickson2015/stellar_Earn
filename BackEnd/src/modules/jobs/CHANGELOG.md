@@ -7,6 +7,11 @@ and this module adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `job-payload-validator.ts`: per-type payload validation rules for every `JobType` value. `validateJobPayload(jobType, payload)` throws `JobPayloadValidationError` (with all accumulated violations) when required fields are missing, have the wrong type, or fall outside allowed value sets. Job types with no rules (e.g. `QUEST_STATE_RECONCILE`) are accepted as-is.
+- `addJob()` in `JobsService` now calls `validateJobPayload` before touching the queue when a `jobType` is supplied. Invalid payloads are rejected immediately — no job is enqueued — keeping the queue free of bad work items.
+- `JobPayloadValidationError` exposes `jobType` and `violations` properties so callers can inspect which fields failed.
+
+### Changed
 - Per-job-type retry and backoff policies via `JobRetryPolicy` map (`job-retry-policy.ts`). Every `JobType` enum value now has an explicit policy (attempts, backoff type/delay, non-retryable error patterns, Redis retention limits).
 - `addJob()` accepts an optional `jobType` parameter. When provided, the per-type `JobRetryPolicy` is resolved and merged into BullMQ options before any caller-supplied overrides. Precedence: caller opts > per-type policy > `DEFAULT_JOB_OPTIONS`.
 - Non-retryable error detection in the worker `failed` handler: errors matching a job type's `nonRetryableErrors` patterns bypass remaining retries and are forwarded to the dead-letter queue immediately.

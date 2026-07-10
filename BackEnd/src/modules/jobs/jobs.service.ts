@@ -12,6 +12,7 @@ import {
   isNonRetryableError,
 } from './job-retry-policy';
 import { JobType } from './job.types';
+import { validateJobPayload } from './job-payload-validator';
 import { DataExportProcessor } from './processors/export.processor';
 import {
   TracingService,
@@ -197,6 +198,13 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
   ) {
     const queue = this.getQueue(name);
     if (!queue) throw new Error(`Queue ${name} not found`);
+
+    // Validate payload against per-type rules before touching the queue.
+    // JobPayloadValidationError is thrown with all accumulated violations so
+    // callers get a single, descriptive error rather than one field at a time.
+    if (jobType !== undefined) {
+      validateJobPayload(jobType, data);
+    }
 
     const traceContext = this.tracing.getCurrentContext();
     const tracedData = this.attachTraceContext(
