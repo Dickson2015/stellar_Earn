@@ -3,7 +3,8 @@ import { getQuests } from '@/lib/api/quests';
 import { locales } from '@/lib/i18n/config';
 
 const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') ?? 'https://stellarearn.app';
+  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '') ??
+  'https://stellarearn.app';
 
 // Static, locale-independent-content routes worth indexing.
 const STATIC_ROUTES = ['', '/quests', '/rewards'];
@@ -19,7 +20,11 @@ async function getActiveQuestIds(): Promise<string[]> {
     let totalPages = 1;
 
     do {
-      const result = await getQuests({ status: 'Active', page, limit: QUEST_PAGE_SIZE });
+      const result = await getQuests({
+        status: 'Active',
+        page,
+        limit: QUEST_PAGE_SIZE,
+      });
       ids.push(...result.quests.map((quest) => quest.id));
       totalPages = result.totalPages || 1;
       page += 1;
@@ -42,7 +47,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: now,
       changeFrequency: route === '' ? 'daily' : 'hourly',
       priority: route === '' ? 1 : 0.8,
-    })),
+    }))
   );
 
   const questEntries: MetadataRoute.Sitemap = locales.flatMap((locale) =>
@@ -51,7 +56,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: now,
       changeFrequency: 'daily',
       priority: 0.6,
-    })),
+    }))
   );
 
   return [...staticEntries, ...questEntries];
